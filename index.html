@@ -4,19 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Backyard Cricket 3D</title>
-<meta name="claude:search" content="A 3D backyard cricket game played in the browser with online host-and-join play over a four-letter code and a same-screen rival duel mode: one player bats while the other bowls on the same screen, then they swap and chase the target. Time your swing to hit fours and sixes; one to four players take turns batting on the same device (pass and play) and the highest total wins. Dusk floodlit pitch with a crowd, confetti and sound. Similar to hot-seat arcade batting games.">
+<meta name="claude:search" content="A 3D backyard cricket game in the browser with three modes: play against the computer, pass and play on one device, or online with a friend using a four-letter code. Time your swing to hit fours and sixes on a floodlit dusk stadium with a crowd, confetti and sound. Similar to arcade batting games.">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&display=swap" rel="stylesheet">
 <style>
-:root{--ink:#14301f;--chalk:#fbf6e8;--ball:#c8242b;--gold:#f2b84b;--card:#fbf6e8;--card-ink:#14301f;--btn:#14301f;--btn-ink:#fbf6e8;--line:#14301f33;--shade:rgba(10,24,40,.62)}
+:root{--chalk:#fbf6e8;--gold:#f2b84b;--card:#fbf6e8;--card-ink:#14301f;--btn:#14301f;--btn-ink:#fbf6e8;--line:#14301f33;--shade:rgba(10,24,40,.62)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--card:#17283a;--card-ink:#fbf6e8;--btn:#f2b84b;--btn-ink:#14301f;--line:#fbf6e833;--shade:rgba(4,10,18,.72)}}
 :root[data-theme="dark"]{--card:#17283a;--card-ink:#fbf6e8;--btn:#f2b84b;--btn-ink:#14301f;--line:#fbf6e833;--shade:rgba(4,10,18,.72)}
 *{box-sizing:border-box}
 :root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
 html,body{margin:0;height:100%;overflow:hidden;background:#243b5a;font-family:'Barlow Condensed','Arial Narrow',sans-serif;color:var(--chalk);touch-action:manipulation;user-select:none;-webkit-user-select:none}
 canvas{display:block}
 #hud{position:fixed;left:16px;top:calc(12px + env(safe-area-inset-top,0px));pointer-events:none;text-shadow:0 2px 10px rgba(0,0,0,.55)}
 #score{font-size:58px;font-weight:700;line-height:1}
-#sub{font-size:21px;opacity:.95;display:flex;align-items:center;gap:8px}
+#sub{font-size:21px;display:flex;align-items:center;gap:8px}
 #dot{width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px #fff8}
 #board{position:fixed;right:14px;top:calc(12px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:4px;align-items:flex-end;pointer-events:none;font-size:19px;font-weight:700;text-shadow:0 2px 8px rgba(0,0,0,.6)}
 .row{display:flex;gap:8px;align-items:center;padding:2px 10px;border-radius:99px;background:rgba(10,24,40,.38);opacity:.7}
@@ -27,7 +28,7 @@ canvas{display:block}
 #msg.out{color:#ff6a6f}
 #msg.big{color:var(--gold)}
 #swing{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));width:100px;height:100px;border-radius:50%;border:0;background:var(--chalk);color:#14301f;font:700 25px 'Barlow Condensed','Arial Narrow',sans-serif;box-shadow:0 6px 0 #b9b194,0 10px 24px rgba(0,0,0,.35)}
-#swing:active{transform:translateY(4px);box-shadow:0 2px 0 #b9b194}
+#swing:active{transform:translateY(4px)}
 #mute{position:fixed;left:14px;bottom:max(22px,env(safe-area-inset-bottom));border:0;border-radius:99px;padding:6px 14px;background:rgba(10,24,40,.55);color:var(--chalk);font:700 18px 'Barlow Condensed',sans-serif}
 #panel{position:fixed;inset:0;display:grid;place-items:center;background:var(--shade);overflow:auto}
 .card{width:min(440px,calc(100% - 32px));margin:16px;padding:24px 26px;background:var(--card);color:var(--card-ink);border-radius:14px;font-size:21px;line-height:1.25;box-shadow:0 20px 60px rgba(0,0,0,.45)}
@@ -56,7 +57,6 @@ canvas{display:block}
 #dpad button,#bowl{border:0;border-radius:12px;background:rgba(251,246,232,.92);color:#14301f;font:700 24px 'Barlow Condensed',sans-serif;box-shadow:0 4px 0 #b9b194}
 #bowl{padding:0 22px;height:60px;font-size:27px;background:var(--gold);box-shadow:0 4px 0 #b98a2a}
 #dpad button:active,#bowl:active{transform:translateY(3px)}
-#dpad button:focus-visible,#bowl:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 </style>
 </head>
 <body>
@@ -74,10 +74,12 @@ canvas{display:block}
 const $=id=>document.getElementById(id);
 const BALLS=12,WICKETS=3,R=.16,G=20,BOUND=30,rand=(a,b)=>a+Math.random()*(b-a);
 const PC=[0x2f6fdb,0xe0452f,0x2fa86a,0xb455d6],hex=c=>'#'+c.toString(16).padStart(6,'0');
-let runs=0,wk=0,balls=0,state='idle',timer=0,windT=0,swingT=9,swung=false,q=0,lofted=false,bounced=false,best=0,msgT=0;
-let ROLE=null,peer=null,conn=null,matchOn=false,myName='',lostShown=false,snapT=0,aimX=0,aimL=1,target=0,rival=false,slow=1,shake=0,cheerT=0,muted=false,players=[],turns=[],ti=0,cur=null;
-const cfg={mode:'rival',n:2,inn:1,names:['Player 1','Player 2','Player 3','Player 4']};
+const MISS=[.35,.2,.08],ERR=[1.1,.7,.35];
+let runs=0,wk=0,balls=0,state='idle',timer=0,windT=0,swingT=9,swung=false,q=0,lofted=false,bounced=false,best=0,msgT=0,cpuSw=-99;
+let ROLE=null,rm=null,paired=false,roomApi=null,matchOn=false,myName='',lostShown=false,snapT=0,aimX=0,aimL=1,target=0,rival=false,slow=1,shake=0,cheerT=0,muted=false,players=[],turns=[],ti=0,cur=null;
+const cfg={mode:'cpu',n:2,inn:1,diff:1,names:['Player 1','Player 2','Player 3','Player 4']};
 try{best=+localStorage.getItem('backyard-cricket-best')||0}catch(e){}
+try{if(window.claude&&claude.use)claude.use('room').then(r=>roomApi=r,()=>{})}catch(e){}
 
 // ---- sound
 let ac=null,nb=null;
@@ -98,64 +100,80 @@ document.body.prepend(renderer.domElement);
 const scene=new THREE.Scene();
 const sc=document.createElement('canvas');sc.width=4;sc.height=256;const sx=sc.getContext('2d'),gr=sx.createLinearGradient(0,0,0,256);
 gr.addColorStop(0,'#1f2a5a');gr.addColorStop(.45,'#7a4a8a');gr.addColorStop(.8,'#f08a6a');gr.addColorStop(1,'#f6c27a');sx.fillStyle=gr;sx.fillRect(0,0,4,256);
-scene.background=new THREE.CanvasTexture(sc);scene.fog=new THREE.Fog(0xe8a37a,50,110);
-const cam=new THREE.PerspectiveCamera(55,1,.1,200);
+scene.background=new THREE.CanvasTexture(sc);scene.fog=new THREE.Fog(0xe8a37a,60,130);
+const cam=new THREE.PerspectiveCamera(55,1,.1,220);
 cam.position.set(0,2.5,14.8);
 const look=new THREE.Vector3(0,1.2,-2);
 scene.add(new THREE.HemisphereLight(0xffe2c0,0x3f6f35,.95));
 const sun=new THREE.DirectionalLight(0xffc88a,.8);sun.position.set(-20,25,10);scene.add(sun);
 
-const M=(c,o={})=>new THREE.MeshLambertMaterial(Object.assign({color:c},o));
+const mc={};
+const M=c=>mc[c]||(mc[c]=new THREE.MeshLambertMaterial({color:c}));
+const BM=c=>mc['b'+c]||(mc['b'+c]=new THREE.MeshBasicMaterial({color:c}));
 function add(geo,mat,x,y,z,parent=scene){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);parent.add(m);return m}
 
+// ground with mowing stripes
 const cv=document.createElement('canvas');cv.width=8;cv.height=2;
-const cx=cv.getContext('2d');cx.fillStyle='#4f9a3f';cx.fillRect(0,0,8,1);cx.fillStyle='#5aa84a';cx.fillRect(0,1,8,1);
-const tex=new THREE.CanvasTexture(cv);tex.magFilter=THREE.NearestFilter;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(1,9);
-const ground=add(new THREE.CircleGeometry(80,64),new THREE.MeshLambertMaterial({map:tex}),0,0,0);ground.rotation.x=-Math.PI/2;
+const cx=cv.getContext('2d');cx.fillStyle='#46923a';cx.fillRect(0,0,8,1);cx.fillStyle='#5db04d';cx.fillRect(0,1,8,1);
+const tex=new THREE.CanvasTexture(cv);tex.magFilter=THREE.NearestFilter;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(1,12);
+const ground=add(new THREE.CircleGeometry(90,64),new THREE.MeshLambertMaterial({map:tex}),0,0,0);ground.rotation.x=-Math.PI/2;
 const rope=add(new THREE.RingGeometry(BOUND-.12,BOUND+.12,96),M(0xffffff),0,.03,0);rope.rotation.x=-Math.PI/2;
+const ring30=add(new THREE.RingGeometry(14,14.1,64),BM(0xcfe8c0),0,.025,0);ring30.rotation.x=-Math.PI/2;
 add(new THREE.BoxGeometry(3.05,.03,21.4),M(0xd9b77a),0,.015,0);
 [-9,9].forEach(z=>add(new THREE.BoxGeometry(3.05,.035,.08),M(0xffffff),0,.03,z));
 
-// stands + crowd + floodlights
-const stand=add(new THREE.CylinderGeometry(44,36,5,48,1,true),M(0x2b3550,{side:THREE.DoubleSide}),0,2.5,0);
-const N=420,crowd=new THREE.InstancedMesh(new THREE.BoxGeometry(.7,1.1,.5),new THREE.MeshLambertMaterial(),N);
-const cpos=[],cc=new THREE.Color(),dm=new THREE.Object3D(),shirts=[0xe0452f,0xf2b84b,0x2f6fdb,0xfbf6e8,0x2fa86a,0xb455d6,0xff8fa3];
-for(let i=0;i<N;i++){const a=Math.random()*Math.PI*2,r=rand(37,43.5);cpos.push([Math.sin(a)*r,rand(1,4.5),-Math.cos(a)*r,Math.random()*6]);crowd.setColorAt(i,cc.setHex(shirts[i%7]))}
-scene.add(crowd);
-function crowdUpdate(t,amp){cpos.forEach((c,i)=>{dm.position.set(c[0],c[1]+Math.abs(Math.sin(t*9+c[3]))*amp,c[2]);dm.lookAt(0,c[1],0);dm.updateMatrix();crowd.setMatrixAt(i,dm.matrix)});crowd.instanceMatrix.needsUpdate=true}
-crowdUpdate(0,0);
-[[-34,-34],[34,-34],[-34,34],[34,34]].forEach(([x,z])=>{add(new THREE.CylinderGeometry(.3,.4,22,6),M(0x555a66),x,11,z);
-  const l=add(new THREE.BoxGeometry(5,2.4,.6),new THREE.MeshBasicMaterial({color:0xfff4c8}),x,22.5,z);l.lookAt(0,10,0)});
+// ad boards
+const ac2=document.createElement('canvas');ac2.width=1024;ac2.height=64;const ax=ac2.getContext('2d');
+[['#c8242b','BACKYARD CRICKET'],['#2f6fdb','SIX!'],['#f2b84b','FLOODLIGHTS'],['#2fa86a','HOWZAT']].forEach((a,i)=>{ax.fillStyle=a[0];ax.fillRect(i*256,0,256,64);ax.fillStyle='#fff';ax.font='700 32px Arial Narrow,sans-serif';ax.textAlign='center';ax.fillText(a[1],i*256+128,43)});
+const adT=new THREE.CanvasTexture(ac2);adT.wrapS=THREE.RepeatWrapping;adT.repeat.x=-8;
+add(new THREE.CylinderGeometry(BOUND+3,BOUND+3,1.2,96,1,true),new THREE.MeshBasicMaterial({map:adT,side:THREE.BackSide}),0,.6,0);
 
+// stands (sloped bowl), roof, crowd, sightscreens, floodlights
+add(new THREE.CylinderGeometry(50,34,12,64,1,true),new THREE.MeshLambertMaterial({color:0x2b3550,side:THREE.DoubleSide}),0,6,0);
+const roof=add(new THREE.RingGeometry(44,56,64),new THREE.MeshLambertMaterial({color:0x1d2540,side:THREE.DoubleSide}),0,14,0);roof.rotation.x=-Math.PI/2;
+const N=800,cb=new THREE.InstancedMesh(new THREE.BoxGeometry(.62,.9,.45),new THREE.MeshLambertMaterial(),N),ch=new THREE.InstancedMesh(new THREE.SphereGeometry(.2,8,6),new THREE.MeshLambertMaterial(),N);
+const cpos=[],cc=new THREE.Color(),dm=new THREE.Object3D(),shirts=[0xe0452f,0xf2b84b,0x2f6fdb,0xfbf6e8,0x2fa86a,0xb455d6,0xff8fa3],skins=[0xc98a5b,0x8d5a3b,0xe3b48c,0x6b432b];
+for(let i=0;i<N;i++){const a=Math.random()*Math.PI*2,r=rand(35,49);cpos.push([Math.sin(a)*r,(r-34)/16*12+.6,-Math.cos(a)*r,Math.random()*6]);cb.setColorAt(i,cc.setHex(shirts[i%7]));ch.setColorAt(i,cc.setHex(skins[i%4]))}
+scene.add(cb,ch);
+function crowdUpdate(t,amp){cpos.forEach((c,i)=>{const y=c[1]+Math.abs(Math.sin(t*9+c[3]))*amp;dm.position.set(c[0],y,c[2]);dm.lookAt(0,y,0);dm.updateMatrix();cb.setMatrixAt(i,dm.matrix);dm.position.y=y+.68;dm.updateMatrix();ch.setMatrixAt(i,dm.matrix)});cb.instanceMatrix.needsUpdate=ch.instanceMatrix.needsUpdate=true}
+crowdUpdate(0,0);
+[-1,1].forEach(s=>add(new THREE.BoxGeometry(8,5,.4),M(0xf4f4f4),0,2.5,s*(BOUND+1.8)));
+[[-37,-37],[37,-37],[-37,37],[37,37]].forEach(([x,z])=>{add(new THREE.CylinderGeometry(.4,.6,28,6),M(0x555a66),x,14,z);
+  const l=add(new THREE.BoxGeometry(7,3.2,.6),BM(0xfff4c8),x,29,z);l.lookAt(0,12,0);
+  const gl=add(new THREE.PlaneGeometry(14,8),new THREE.MeshBasicMaterial({color:0xfff0b0,transparent:true,opacity:.18,depthWrite:false}),x,29,z);gl.lookAt(0,29,0)});
+
+// stumps
 const stumps=[];
 [-.11,0,.11].forEach(x=>[10.3,-10.3].forEach(z=>{
   const s=add(new THREE.CylinderGeometry(.025,.025,.72,8),M(0xf3e6c4),x,.36,z);s.userData={x,z,y:.36};if(z>0)stumps.push(s)}));
 
+// characters
+const SK=[0xc98a5b,0x8d5a3b,0xe3b48c,0x6b432b];
+const gLeg=new THREE.CylinderGeometry(.07,.06,.8,8),gArm=new THREE.CylinderGeometry(.055,.045,.6,8),gTorso=new THREE.CylinderGeometry(.23,.19,.64,10),gHead=new THREE.SphereGeometry(.16,12,10),gCap=new THREE.SphereGeometry(.175,12,8,0,Math.PI*2,0,Math.PI/2),gShoe=new THREE.BoxGeometry(.13,.08,.26);
+let pi=0;
 function person(x,z,shirt,rotY=0){
-  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rotY;scene.add(g);
-  add(new THREE.BoxGeometry(.36,.85,.24),M(0xf4f4f4),0,.43,0,g);
-  const top=add(new THREE.BoxGeometry(.5,.6,.28),M(shirt),0,1.15,0,g);
-  add(new THREE.SphereGeometry(.15,12,10),M(0xc98a5b),0,1.65,0,g);
-  return {g,top};
+  const g=new THREE.Group(),skin=M(SK[pi++%4]);g.position.set(x,0,z);g.rotation.y=rotY;scene.add(g);
+  const limb=(geo,h,mat,px,py)=>{const p=new THREE.Group();p.position.set(px,py,0);g.add(p);add(geo,mat,0,-h/2,0,p);return p};
+  const legL=limb(gLeg,.8,M(0xf4f4f4),-.1,.82),legR=limb(gLeg,.8,M(0xf4f4f4),.1,.82);
+  add(gShoe,M(0x222222),0,-.78,.05,legL);add(gShoe,M(0x222222),0,-.78,.05,legR);
+  const sm=new THREE.MeshLambertMaterial({color:shirt}),top=add(gTorso,sm,0,1.15,0,g);
+  const armL=limb(gArm,.6,skin,-.29,1.42),armR=limb(gArm,.6,skin,.29,1.42);
+  add(gHead,skin,0,1.68,0,g);const cap=add(gCap,sm,0,1.72,0,g);
+  return {g,top,cap,legL,legR,armL,armR};
 }
-const batter=person(-.6,9.9,0xffffff);
-const helmet=add(new THREE.SphereGeometry(.17,12,8,0,Math.PI*2,0,Math.PI/2),M(0x1e3f8a),0,1.68,0,batter.g);
+const batter=person(-.6,9.9,0xffffff);batter.armL.rotation.x=batter.armR.rotation.x=.9;
+const helmet=batter.cap;
 const batPivot=new THREE.Group();batPivot.position.set(-.3,1.1,9.75);scene.add(batPivot);
 add(new THREE.BoxGeometry(.11,.9,.05),M(0xe3c585),0,-.5,0,batPivot);
-const bowler=person(0,-14,0x1e3f8a);
-const arm=new THREE.Group();arm.position.set(.3,1.35,0);bowler.g.add(arm);
-add(new THREE.BoxGeometry(.1,.55,.1),M(0xc98a5b),0,.27,0,arm);
+const bowler=person(0,-14,0x1e3f8a),arm=bowler.armR;
 const fielders=[];
-for(let i=0;i<9;i++){const a=i/9*Math.PI*2+.3,r=rand(18,25);
-  fielders.push(person(Math.sin(a)*r,-Math.cos(a)*r,0x1e3f8a,a+Math.PI).g)}
+for(let i=0;i<9;i++){const a=i/9*Math.PI*2+.3,r=rand(18,25);fielders.push(person(Math.sin(a)*r,-Math.cos(a)*r,0x1e3f8a,a+Math.PI).g)}
 
 const ball=add(new THREE.SphereGeometry(R,16,12),M(0xc8242b),0,2,-11);ball.visible=false;
 const blob=add(new THREE.CircleGeometry(.18,12),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.3}),0,.04,0);
 blob.rotation.x=-Math.PI/2;blob.visible=false;
 const vel=new THREE.Vector3();
-// ball trail
-const trail=[];for(let i=0;i<8;i++){const m=add(new THREE.SphereGeometry(R*.8,8,6),new THREE.MeshBasicMaterial({color:0xffd0c0,transparent:true,opacity:.35-i*.04}),0,-9,0);trail.push(m)}
-// confetti
+const trail=[];for(let i=0;i<8;i++)trail.push(add(new THREE.SphereGeometry(R*.8,8,6),new THREE.MeshBasicMaterial({color:0xffd0c0,transparent:true,opacity:.35-i*.04}),0,-9,0));
 const bits=[],cols=[0xf2b84b,0xe0452f,0x2f6fdb,0xfbf6e8,0x2fa86a];
 for(let i=0;i<70;i++){const m=add(new THREE.BoxGeometry(.18,.18,.02),new THREE.MeshBasicMaterial({color:cols[i%5],side:THREE.DoubleSide}),0,-9,0);m.userData={v:new THREE.Vector3(),life:0};bits.push(m)}
 function burst(p,n=70){bits.slice(0,n).forEach(m=>{m.position.copy(p);m.position.y=Math.max(p.y,1.5);m.userData.v.set(rand(-5,5),rand(5,12),rand(-5,5));m.userData.life=rand(1.2,2.2)})}
@@ -165,7 +183,7 @@ function resize(){renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth
 addEventListener('resize',resize);resize();
 
 // ---- UI
-function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function panel(html,btns){const p=$('panel');p.style.display='grid';if(matchOn)bc({t:'panel',h:html});
   p.innerHTML='<div class="card">'+html+'<div class="acts">'+btns.map((b,i)=>'<button class="btn'+(b[2]?' alt':'')+'" data-i="'+i+'">'+b[0]+'</button>').join('')+'</div></div>';
   p.querySelectorAll('.btn').forEach(el=>el.onclick=()=>{const b=btns[+el.dataset.i];if(b[3]!==false){p.style.display='none';if(matchOn)bc({t:'hide'})}b[1]()});
@@ -173,14 +191,14 @@ function panel(html,btns){const p=$('panel');p.style.display='grid';if(matchOn)b
 function hud(){bc({t:'hud',P:players.map(p=>({n:p.name,c:p.color,t:p.total})),c:players.indexOf(cur),r:runs,w:wk,b:balls,g:target});renderHud()}
 function renderHud(){
   $('score').textContent=runs+'/'+wk;$('subt').textContent=(cur?cur.name+' · ':'')+'Balls left '+(BALLS-balls)+(rival&&target?' · Need '+Math.max(target-runs,0):'')+(ROLE&&cur?(mayBat(meI())?' · You bat':' · You bowl'):'');
-  $('dot').style.background=cur?hex(cur.color):'#fff';if(cur){batter.top.material.color.setHex(cur.color);helmet.material.color.setHex(cur.color)}$('swing').style.display=ROLE&&cur&&!mayBat(meI())?'none':'';
+  $('dot').style.background=cur?hex(cur.color):'#fff';if(cur){batter.top.material.color.setHex(cur.color);helmet.material.color.setHex(cur.color)}$('swing').style.display=(ROLE&&cur&&!mayBat(meI()))||(cur&&cur.cpu)?'none':'';
   $('board').innerHTML=players.length>1?players.map(p=>'<div class="row'+(p===cur?' on':'')+'"><i style="background:'+hex(p.color)+'"></i>'+esc(p.name)+' '+p.total+'</div>').join(''):'<div class="row on">Best '+best+'</div>'}
 function show(t,cls=''){const m=$('msg');m.textContent=t;m.className='on '+cls;clearTimeout(msgT);msgT=setTimeout(()=>m.className='',1400)}
 
 const meI=()=>ROLE==='guest'?1:0,mayBat=w=>!ROLE||cur===players[w],mayBowl=w=>!ROLE||(!!cur&&cur!==players[w]);
 const r3=v=>Math.round(v*1000)/1000,num=v=>+v||0,nm=t=>String(t||'').replace(/[<>&"]/g,'').trim().slice(0,12);
-function tx(m){try{if(conn&&conn.open)conn.send(m)}catch(e){}}
-function bc(m){if(ROLE==='host')tx(m)}
+function tx(m){try{if(rm)rm.emit('m',m).catch(()=>{})}catch(e){}}
+function bc(m){if(ROLE==='host'&&paired)tx(m)}
 function fx(label,out,r){show(label,out?'out':r>=4?'big':'');
   if(r>=4){burst(ball.position);cheerT=2.2;noise(1.6,900,.35);tone(880,.2,'triangle',.15,1320)}
   else if(out){shake=.5;slow=.3;setTimeout(()=>slow=1,900);tone(220,.5,'sawtooth',.18,90)}
@@ -189,7 +207,7 @@ function fxHit(qv){tone(180+qv*300,.12,'square',.25,60);shake=.15+qv*.25}
 function fxWin(){burst(new THREE.Vector3(0,2,0));tone(523,.25,'triangle',.2);setTimeout(()=>tone(784,.4,'triangle',.2),180)}
 function clean(html){const d=new DOMParser().parseFromString(html,'text/html'),ok=['H1','H2','P','B','DIV','SPAN','SMALL','I'];
   d.body.querySelectorAll('*').forEach(e=>{if(!ok.includes(e.tagName)){e.replaceWith(document.createTextNode(e.textContent));return}
-    [...e.attributes].forEach(a=>{if(a.name!=='class'&&!(a.name==='style'&&!/url|expression|import/i.test(a.value)))e.removeAttribute(a.name)})});
+    [...e.attributes].forEach(a=>{if(a.name!=='class')e.removeAttribute(a.name)})});
   return d.body.innerHTML}
 function snap(){tx({t:'s',s:state,p:[r3(ball.position.x),r3(ball.position.y),r3(ball.position.z)],v:[r3(vel.x),r3(vel.y),r3(vel.z)],bv:ball.visible?1:0,z:r3(bowler.g.position.z),a:r3(arm.rotation.x),w:r3(batPivot.rotation.x),st:stumps.map(u=>[r3(u.rotation.x),r3(u.rotation.z),r3(u.position.z)]),q:[aimX,aimL]})}
 function applySnap(m){const ps=Array.isArray(m.p)?m.p:[],vs=Array.isArray(m.v)?m.v:[],q2=Array.isArray(m.q)?m.q:[];
@@ -199,13 +217,17 @@ function applySnap(m){const ps=Array.isArray(m.p)?m.p:[],vs=Array.isArray(m.v)?m
   aimX=Math.max(-2,Math.min(2,Math.round(num(q2[0]))));aimL=Math.max(0,Math.min(2,Math.round(num(q2[1]))));pad(state==='aim')}
 function guestStep(dt){if(ball.visible&&(state==='bowling'||state==='flying'||state==='result')){ball.position.addScaledVector(vel,dt);vel.y-=G*dt;if(ball.position.y<R){ball.position.y=R;if(vel.y<0)vel.y*=-.5}}
   blob.position.set(ball.position.x,.04,ball.position.z);blob.scale.setScalar(1/(1+ball.position.y*.4))}
+
+// ---- online (claude.ai room)
 function onData(m){if(!m||typeof m!=='object')return;
   if(ROLE==='host'){
-    if(m.t==='hi'&&!matchOn){cfg.names[0]=myName;cfg.names[1]=nm(m.n)||'Guest';cfg.mode='rival';cfg.n=2;cfg.inn=1;
+    if(m.t==='hi'){tx({t:'ack'});if(paired||matchOn)return;paired=true;cfg.names[0]=myName;cfg.names[1]=nm(m.n)||'Guest';
       panel('<h1>'+esc(cfg.names[1])+' joined</h1><p>'+esc(myName)+' bats first and '+esc(cfg.names[1])+' bowls. Then you swap and the second batter chases the target.</p>',[['Start match',()=>{matchOn=true;startMatch()}],['Cancel',()=>location.reload(),1,false]])}
-    else if(m.t==='in'){if(m.a==='sw')swing(1);else if(m.a==='aim')aim(Math.sign(num(m.dx)),Math.sign(num(m.dl)),1);else if(m.a==='bowl')bowlNow(1)}
+    else if(m.t==='in'&&paired){if(m.a==='sw')swing(1);else if(m.a==='aim')aim(Math.sign(num(m.dx)),Math.sign(num(m.dl)),1);else if(m.a==='bowl')bowlNow(1)}
   }else if(ROLE==='guest'){
-    if(m.t==='panel'){const p=$('panel');p.style.display='grid';p.innerHTML='<div class="card">'+clean(String(m.h))+'<p><small>The host taps the button to continue.</small></p></div>'}
+    if(m.t==='ack'){if(!paired){paired=true;status('<h1>Connected</h1><p>Waiting for the host to start the match.</p>',[['Leave',()=>location.reload(),1,false]])}}
+    else if(!paired)return;
+    else if(m.t==='panel'){const p=$('panel');p.style.display='grid';p.innerHTML='<div class="card">'+clean(String(m.h))+'<p><small>The host taps the button to continue.</small></p></div>'}
     else if(m.t==='hide')$('panel').style.display='none';
     else if(m.t==='hud'){players=(Array.isArray(m.P)?m.P:[]).slice(0,4).map(p=>({name:nm(p&&p.n),color:num(p&&p.c)&0xffffff,total:num(p&&p.t)}));cur=players[num(m.c)]||null;
       runs=num(m.r);wk=num(m.w);balls=num(m.b);target=num(m.g);rival=true;renderHud()}
@@ -213,54 +235,61 @@ function onData(m){if(!m||typeof m!=='object')return;
     else if(m.t==='fx'){if(m.k==='f')fx(String(m.l).slice(0,20),!!m.o,num(m.r));else if(m.k==='hit')fxHit(num(m.q));else if(m.k==='sw')noise(.12,2500,.1);else if(m.k==='win')fxWin()}
   }}
 function lost(){if(lostShown)return;lostShown=true;state='over';pad(false);panel('<h1>Disconnected</h1><p>The connection to your opponent was lost.</p>',[['Back to menu',()=>location.reload()]])}
-function wire(c){c.on('data',onData);c.on('close',lost);c.on('error',lost)}
 function status(h,b){panel(h,b||[['Back',online,1,false]])}
-function fail(e){ROLE=null;conn=null;status('<h1>Could not connect</h1><p>'+(e&&e.type==='peer-unavailable'?'No match found with that code.':'The online service is unreachable or blocked on this network.')+'</p>')}
+function fail(e){ROLE=null;paired=false;status('<h1>Could not connect</h1><p>'+(e&&e.type==='none'?'No match found with that code. Check the code and that the host is waiting.':'The online service is unreachable or blocked on this network. Try again.')+'</p>')}
 const cancel=[['Cancel',()=>location.reload(),1,false]];
-function online(){panel('<h1>Play online</h1><p>Host a match and share the 4-letter code, or enter a friend’s code to join.</p><div class="pl"><input id="on" maxlength="12" aria-label="Your name" placeholder="Your name" value="'+esc(myName)+'"></div><div class="pl"><input id="oc" maxlength="4" aria-label="Match code" placeholder="Code to join" style="text-transform:uppercase"></div>',[['Host match',hostGame,0,false],['Join match',joinGame,0,false],['Back',intro,1,false]])}
-function hostGame(){myName=nm($('on').value)||'Host';startHost()}
-function startHost(){
-  if(typeof Peer==='undefined')return fail();
-  const A='ABCDEFGHJKLMNPQRSTUVWXYZ';let code='';for(let i=0;i<4;i++)code+=A[Math.floor(Math.random()*A.length)];
+async function openRoom(code,host){
+  if(typeof Peer==='undefined')throw 0;
+  const id='bbc3d-'+code;let peer,conn=null;
+  const link=c=>{conn=c;c.on('data',onData);c.on('close',()=>{if(paired)lost()});c.on('error',()=>{if(paired)lost()})};
+  rm={emit:(t,d)=>{if(conn&&conn.open)conn.send(d);return Promise.resolve()},leave(){try{peer.destroy()}catch(e){}}};
+  await new Promise((ok,no)=>{
+    peer=host?new Peer(id):new Peer();
+    peer.on('error',no);
+    if(host){peer.on('open',ok);peer.on('connection',c=>{if(conn&&conn.open){c.close();return}link(c)})}
+    else peer.on('open',()=>{const c=peer.connect(id,{reliable:true});c.on('open',()=>{link(c);ok()});})})}
+function online(){panel('<h1>Play online</h1><p>Host a match and share the 4-letter code, or enter a friend’s code to join. Both players open this same page link.</p><div class="pl"><input id="on" maxlength="12" aria-label="Your name" placeholder="Your name" value="'+esc(myName)+'"></div><div class="pl"><input id="oc" maxlength="4" aria-label="Match code" placeholder="Code to join" style="text-transform:uppercase"></div>',[['Host match',hostGame,0,false],['Join match',joinGame,0,false],['Back',intro,1,false]])}
+async function hostGame(){myName=nm($('on').value)||'Host';const A='ABCDEFGHJKLMNPQRSTUVWXYZ';let code='';for(let i=0;i<4;i++)code+=A[Math.floor(Math.random()*A.length)];
   status('<h1>Connecting…</h1><p>Setting up your match.</p>',cancel);
-  peer=new Peer('bbc3d-'+code);
-  peer.on('open',()=>{ROLE='host';status('<h1>'+code+'</h1><p>Share this code. Your friend taps Play online, enters it and taps Join match.</p>',cancel)});
-  peer.on('connection',c=>{if(conn){c.close();return}conn=c;wire(c)});
-  peer.on('error',e=>{if(e.type==='unavailable-id'){peer.destroy();startHost()}else fail(e)})}
-function joinGame(){myName=nm($('on').value)||'Guest';const code=($('oc').value||'').trim().toUpperCase();
+  try{await openRoom(code,true);ROLE='host';status('<h1>'+code+'</h1><p>Share this code. Your friend opens this page, taps Play online, enters it and taps Join match.</p>',cancel)}catch(e){fail()}}
+async function joinGame(){myName=nm($('on').value)||'Guest';const code=($('oc').value||'').trim().toUpperCase();
   if(code.length!==4){$('oc').focus();return}
-  if(typeof Peer==='undefined')return fail();
   status('<h1>Joining…</h1><p>Looking for match '+esc(code)+'.</p>',cancel);
-  peer=new Peer();
-  peer.on('open',()=>{conn=peer.connect('bbc3d-'+code,{reliable:true});wire(conn);
-    conn.on('open',()=>{ROLE='guest';tx({t:'hi',n:myName});status('<h1>Connected</h1><p>Waiting for the host to start the match.</p>',[['Leave',()=>location.reload(),1,false]])})});
-  peer.on('error',fail)}
-function intro(){panel('<h1>Backyard Cricket</h1><p>Rival duel: one player bats, the other bowls on the same screen, then swap and chase the target. Or pass the device around and compare totals.</p><p>Early swing goes leg side, late goes off side. Play online with a friend using a 4-letter code.</p>',[['Play on this device',setup,0,false],['Play online',online,0,false]])}
+  try{await openRoom(code,false)}catch(e){return fail(e&&e.type==='peer-unavailable'?{type:'none'}:e)}
+  ROLE='guest';let n=0;tx({t:'hi',n:myName});
+  const iv=setInterval(()=>{if(paired){clearInterval(iv);return}if(++n>10){clearInterval(iv);try{rm.leave()}catch(e){}rm=null;fail({type:'none'});return}tx({t:'hi',n:myName})},800)}
+
+function intro(){matchOn=false;panel('<h1>Backyard Cricket</h1><p>Time your swing: early goes leg side, late goes off side. Pick a mode.</p>',[['Vs Computer',()=>{cfg.mode='cpu';setup()},0,false],['Pass and play',()=>{cfg.mode='pass';setup()},0,false],['Online',online,0,false]])}
 function setup(){
   document.querySelectorAll('.pl input').forEach((el,i)=>cfg.names[i]=el.value);
-  const riv=cfg.mode==='rival';if(riv){cfg.n=2;cfg.inn=1}
+  const cpu=cfg.mode==='cpu';
   const chips=(k,vals,lab)=>'<div class="chips">'+vals.map(v=>'<button class="chip" data-k="'+k+'" data-v="'+v+'" aria-pressed="'+(cfg[k]===v)+'">'+(lab?lab(v):v)+'</button>').join('')+'</div>';
-  let h='<h1>Match setup</h1><h2>Mode</h2>'+chips('mode',['rival','pass'],v=>v==='rival'?'Rival duel':'Pass and play');
-  h+=riv?'<p>One bats, one bowls. Then swap, and the second batter chases the target.</p>':'<h2>Players</h2>'+chips('n',[1,2,3,4],v=>v+(v>1?'':' (solo)'));
-  for(let i=0;i<cfg.n;i++)h+='<div class="pl"><i style="background:'+hex(PC[i])+'"></i><input maxlength="12" aria-label="Player '+(i+1)+' name" value="'+esc(cfg.names[i])+'"></div>';
-  if(!riv)h+='<h2>Innings each</h2>'+chips('inn',[1,2]);
-  panel(h,[['Start match',startMatch]]);
-  document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{const k=c.dataset.k;cfg[k]=k==='mode'?c.dataset.v:+c.dataset.v;setup()});
+  let h='<h1>'+(cpu?'Vs Computer':'Pass and play')+'</h1>';
+  h+=cpu?'<h2>Difficulty</h2>'+chips('diff',[0,1,2],v=>['Easy','Medium','Hard'][v])+'<p>You bat first and set a target. Then you bowl at the Computer, who chases it.</p>':'<h2>Players</h2>'+chips('n',[1,2,3,4],v=>v+(v>1?'':' (solo)'));
+  for(let i=0;i<(cpu?1:cfg.n);i++)h+='<div class="pl"><i style="background:'+hex(PC[i])+'"></i><input maxlength="12" aria-label="Player '+(i+1)+' name" value="'+esc(cfg.names[i])+'"></div>';
+  if(!cpu)h+='<h2>Innings each</h2>'+chips('inn',[1,2]);
+  panel(h,[['Start match',startMatch],['Back',intro,1,false]]);
+  document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{cfg[c.dataset.k]=+c.dataset.v;setup()});
 }
 function startMatch(){
   document.querySelectorAll('.pl input').forEach((el,i)=>cfg.names[i]=el.value.trim()||'Player '+(i+1));
-  players=[];for(let i=0;i<cfg.n;i++)players.push({name:cfg.names[i].trim()||'Player '+(i+1),color:PC[i],total:0,wkts:0,hi:0,balls:0});
-  turns=[];for(let r=0;r<cfg.inn;r++)players.forEach(p=>turns.push(p));ti=0;rival=cfg.mode==='rival';beginTurn()}
+  const cpu=cfg.mode==='cpu',on=cfg.mode==='online',n=cpu||on?2:cfg.n;rival=cpu||on;
+  players=[];for(let i=0;i<n;i++)players.push({name:nm(cfg.names[i])||'Player '+(i+1),color:PC[i],total:0,wkts:0,hi:0,balls:0});
+  if(cpu){players[1].name='Computer';players[1].cpu=true}
+  const inn=rival?1:cfg.inn;turns=[];for(let r=0;r<inn;r++)players.forEach(p=>turns.push(p));ti=0;beginTurn()}
 function beginTurn(){
-  cur=turns[ti];batter.top.material.color.setHex(cur.color);helmet.material.color.setHex(cur.color);runs=wk=balls=0;target=rival&&ti>0?turns[0].total+1:0;hud();
+  cur=turns[ti];runs=wk=balls=0;target=rival&&ti>0?turns[0].total+1:0;hud();
   if(players.length===1&&cfg.inn===1){nextBall();return}
-  if(rival){const bw=players[1-players.indexOf(cur)];panel('<h1>'+esc(cur.name)+' bats</h1><p>'+esc(bw.name)+' bowls: aim with A D W S and bowl with F, or use the pad at bottom left. '+(target?'Chase <b>'+target+'</b> to win.':'Set a target.')+'</p><p>'+esc(cur.name)+' swings with Space or the Swing button.</p>',[['Play',nextBall]]);return}
+  if(rival){const bw=players[1-players.indexOf(cur)];
+    const how=cur.cpu?'You bowl: aim with A D W S and bowl with F, or use the pad at bottom left.':bw.cpu?'Swing with Space or the Swing button.':esc(bw.name)+' bowls: aim with A D W S and bowl with F, or use the pad at bottom left. '+esc(cur.name)+' swings with Space or the Swing button.';
+    panel('<h1>'+esc(cur.name)+' bats</h1><p>'+how+'</p><p>'+(target?'Chase <b>'+target+'</b> to win.':'Set a target.')+'</p>',[['Play',nextBall]]);return}
   panel('<h1>'+esc(cur.name)+'</h1><p>You are up to bat'+(turns.length>players.length?' (innings '+(Math.floor(ti/players.length)+1)+' of '+cfg.inn+')':'')+'. Pass the device and get ready.</p>',[['Take guard',nextBall]])}
 function nextBall(){
   if(balls>=BALLS||wk>=WICKETS||(target&&runs>=target))return endTurn();
   stumps.forEach(s=>{s.rotation.set(0,0,0);s.position.set(s.userData.x,s.userData.y,s.userData.z)});
   ball.visible=blob.visible=false;bowler.g.position.z=-14;arm.rotation.x=0;batPivot.rotation.x=-.4;
-  windT=0;swingT=9;swung=false;lofted=false;if(rival){state='aim';aimX=0;aimL=1;pad(true)}else state='windup';
+  windT=0;swingT=9;swung=false;lofted=false;
+  if(rival){aimX=0;aimL=1;if(players.some(p=>p.cpu)&&!cur.cpu){aimX=Math.floor(rand(-1,2));aimL=Math.floor(rand(0,3));state='windup'}else{state='aim';pad(true)}}else state='windup';
 }
 function pad(on){on=on&&mayBowl(meI());$('bpad').classList.toggle('on',on);if(on)binfo()}
 function binfo(){$('binfo').textContent='Line: '+['Wide left','Left','Middle','Right','Wide right'][aimX+2]+'  ·  Length: '+['Short','Good','Full'][aimL]}
@@ -277,7 +306,7 @@ function endTurn(){
   const head=solo?runs+'/'+wk:rival?(turns[0].total===turns[1].total?'It is a tie':esc((turns[0].total>turns[1].total?turns[0]:turns[1]).name)+' wins'):top.length>1?'It is a tie':esc(rank[0].name)+' wins';
   const rows=solo?'':rank.map((p,i)=>'<div class="res"><span>'+(i+1)+'</span><span style="color:'+hex(p.color)+'">'+esc(p.name)+'</span><span>'+p.total+'<small> /'+p.wkts+'</small></span></div>').join('');
   panel('<h1>'+head+'</h1><p>'+(solo?note+' '+balls+' balls faced.':rival?rivalNote():'Final totals, runs then wickets lost.')+'</p>'+rows,
-    [['Rematch',()=>{players.forEach(p=>p.total=p.wkts=p.hi=p.balls=0);ti=0;beginTurn()}],ROLE?['Leave',()=>location.reload(),1,false]:['Change players',setup,1,false]]);
+    [['Rematch',()=>{players.forEach(p=>p.total=p.wkts=p.hi=p.balls=0);ti=0;beginTurn()}],ROLE?['Leave',()=>location.reload(),1,false]:['Menu',intro,1,false]]);
   bc({t:'fx',k:'win'});fxWin();hud();
 }
 function rivalNote(){const a=turns[0],b=turns[1],w=WICKETS-wk;return b.total>a.total?esc(b.name)+' chased it down with '+w+' wicket'+(w>1?'s':'')+' in hand.':b.total<a.total?esc(a.name)+' defends by '+(a.total-b.total)+' run'+(a.total-b.total>1?'s':'')+'.':'Scores level.'}
@@ -290,8 +319,10 @@ function release(){
   const s=rival?[rand(13.5,15.5),rand(12,14),rand(10.5,12.5)][aimL]:rand(10,15.5),zb=rival?[3,5.5,7.8][aimL]+rand(-.3,.3):rand(2,8),t=(zb+11)/s,y0=2,xt=rival?aimX*.25+rand(-.06,.06):rand(-.5,.5);
   ball.position.set(0,y0,-11);ball.visible=blob.visible=true;
   vel.set(xt*s/22,(R-y0+.5*G*t*t)/t,s);bounced=false;
+  cpuSw=cur&&cur.cpu?(Math.random()<MISS[cfg.diff]?-99:rand(-ERR[cfg.diff],ERR[cfg.diff])):-99;
 }
-function swing(w=meI()){
+function swing(w=meI(),auto){
+  if(!auto&&cur&&cur.cpu)return;
   audio();if(ac&&ac.state==='suspended')ac.resume();
   if(ROLE==='guest'){if(state==='bowling'&&mayBat(1))tx({t:'in',a:'sw'});return}
   if(state!=='bowling'||swung||!mayBat(w))return;
@@ -326,6 +357,7 @@ function loop(){
     if(k>=1)release();
   }else if(state==='bowling'){
     moveBall(dt);const p=ball.position;
+    if(cpuSw>-90&&!swung&&p.z>9+cpuSw)swing(0,true);
     if(p.z>10.25){
       if(Math.abs(p.x)<.3&&p.y<.85){
         stumps.forEach(s=>{s.rotation.x=rand(-1.4,-.5);s.rotation.z=rand(-.4,.4);s.position.z+=rand(.2,.6)});
@@ -344,19 +376,22 @@ function loop(){
     timer-=rdt;if(timer<=0)nextBall();
   }
   if(ROLE!=='guest'&&swingT<1){swingT+=dt;batPivot.rotation.x=-.4+2.6*Math.min(swingT/.22,1)}
-  if(ROLE==='host'&&conn&&conn.open){snapT-=rdt;if(snapT<=0){snapT=.033;snap()}}
+  if(ROLE==='host'&&paired&&matchOn){snapT-=rdt;if(snapT<=0){snapT=.12;snap()}}
+  // character animation
+  const sw=Math.max(0,Math.min(1,(batPivot.rotation.x+.4)/2.6)),run=state==='windup'?Math.sin(T*16):0;
+  batter.g.rotation.y=-.8*sw;batter.armL.rotation.x=batter.armR.rotation.x=.9-.5*sw;
+  bowler.legL.rotation.x=run*.9;bowler.legR.rotation.x=-run*.9;bowler.armL.rotation.x=-run*.9;
   // trail
   const live=ball.visible&&(state==='bowling'||state==='flying');
   for(let i=trail.length-1;i>0;i--)trail[i].position.copy(trail[i-1].position);
   trail[0].position.copy(live?ball.position:new THREE.Vector3(0,-9,0));
   // confetti
   bits.forEach(m=>{const u=m.userData;if(u.life>0){u.life-=rdt;u.v.y-=14*rdt;m.position.addScaledVector(u.v,rdt);m.rotation.x+=rdt*6;m.rotation.y+=rdt*5;if(m.position.y<.05)u.v.set(0,0,0);if(u.life<=0)m.position.y=-9}});
-  // crowd cheer
   if(cheerT>0){cheerT-=rdt;crowdUpdate(T,Math.min(cheerT,1)*.7)}
   // camera
   const chase=state==='flying'||(state==='result'&&ball.visible&&Math.hypot(ball.position.x,ball.position.z)>12);
-  const target=chase?ball.position:new THREE.Vector3(0,1.2,-2);
-  look.lerp(target,.07);cam.position.x+=((state==='flying'?ball.position.x*.25:0)-cam.position.x)*.03;
+  const tg=chase?ball.position:new THREE.Vector3(0,1.2,-2);
+  look.lerp(tg,.07);cam.position.x+=((state==='flying'?ball.position.x*.25:0)-cam.position.x)*.03;
   cam.position.y=2.5+(shake>0?rand(-1,1)*shake*.3:0);shake=Math.max(0,shake-rdt*1.5);
   cam.lookAt(look);
   renderer.render(scene,cam);
@@ -364,7 +399,7 @@ function loop(){
 loop();
 
 // ---- input
-renderer.domElement.addEventListener('pointerdown',swing);
+renderer.domElement.addEventListener('pointerdown',()=>swing());
 $('swing').addEventListener('pointerdown',e=>{e.stopPropagation();swing()});
 addEventListener('keydown',e=>{if($('panel').style.display!=='none')return;const k=e.code;
   if(k==='Space'||k==='Enter'){e.preventDefault();swing()}
